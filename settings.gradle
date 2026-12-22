@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        if (System.getenv("LOCAL_MAVEN")) maven { url = uri(System.getenv("LOCAL_MAVEN")) }
+        google(); mavenCentral(); gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        if (System.getenv("LOCAL_MAVEN")) maven { url = uri(System.getenv("LOCAL_MAVEN")) }
+        google(); mavenCentral()
+    }
+}
+rootProject.name = "WasteVision"
+include ':app'
