@@ -1,17 +1,18 @@
 # WasteVision — 基于深度学习的生活垃圾图像分类系统
 
-面向本科毕业设计的六分类原型，使用 Android 手机/平板拍照或相册图片，交给 Python 服务进行深度学习推理，并展示垃圾类别、置信度与投放建议。训练、评估、导出、推理服务和客户端分离，便于后续训练优化和论文实验复现。
+面向本科毕业设计的六分类原型。v1.1.0 将真实训练的轻量 CNN 权重直接内置到 APK，在 Android 手机/平板端执行图像分类；相册、摄像头、置信度、投放建议及历史记录全部离线可用。原 Python 推理服务与四种网络训练代码继续保留，用于论文研究与可选部署。
 
-**版本：1.0.0 · Android 原型。** APK 已本地编译，采用 Debug 签名；Python 接口和数据分组单元测试已通过。仓库不包含未经训练的随机权重，也不虚构实验数据。真实分类须先按本文训练并导出六分类模型。
+**版本：1.1.0 · 完全离线测试版。** 无需网络、登录、电脑或 Python 服务，APK 内置经过真实训练的六分类权重。测试集准确率 75.84%，宏 F1 0.7656（712 张测试集图像），不等同于论文最终指标。
 
 ## APK 下载
 
-- **[直接下载 WasteVision-1.0.0.apk](https://github.com/fanyiwei233/WasteVision/releases/download/v1.0.0/WasteVision-1.0.0.apk)**（公开下载，无需 GitHub 登录）
-- [Release 发布说明与源码附件](https://github.com/fanyiwei233/WasteVision/releases/tag/v1.0.0)
-- [全部历史版本](https://github.com/fanyiwei233/WasteVision/releases)
+- **[直接下载 WasteVision-1.1.0.apk](https://github.com/fanyiwei233/WasteVision/releases/download/v1.1.0/WasteVision-1.1.0.apk)**（完全离线版）
+- [Release 发布页](https://github.com/fanyiwei233/WasteVision/releases/tag/v1.1.0)
+- [旧版联网客户端 v1.0.0](https://github.com/fanyiwei233/WasteVision/releases/tag/v1.0.0)
+- [离线模型技术说明与实测指标](docs/OFFLINE.md)
 - [SHA-256 校验值](dist/SHA256SUMS)
 - Android 6.0（API 23）及以上；编译 SDK 35，target SDK 34。支持 Android 手机、兼容 Android APK 的鸿蒙 4.x 平板；鸿蒙 NEXT 不属于 Android 兼容范围。实际设备兼容性仍需真机验证。
-- 该 APK 不内置模型或公共云地址。先启动本机/局域网 Python 服务，再在 APP 的「连接设置」输入真实服务地址。
+- APK 内置 TinyCNN 模型文件；Manifest 不申请 INTERNET 权限，图片不会上传。安装后即可识别。
 - 这是供毕设演示的测试签名 APK，不适合直接发布应用商店。
 
 ## 1. 需求及当前实现状态
@@ -29,7 +30,8 @@
 | 注意力、难例挖掘、Focal Loss | 空间注意力 + 通道注意力；高错误概率重采样 | 已实现可选实验 |
 | 复杂场景增强 | 随机擦除、裁剪、色彩变化、真实 TACO 图像 | 可用；背景替换与 Mosaic 拼接未实现，留作扩展 |
 | 通道剪枝、蒸馏、INT8 | 轻量模型末端投影物理剪枝、蒸馏训练、ORT 静态 QDQ 量化 | 代码已实现，训练与压缩质量待验证 |
-| PyTorch / ONNX 服务 | `backend/app.py` | 接口测试已通过，真实模型待训练 |
+| PyTorch / ONNX 服务 | `backend/app.py` | 接口测试已通过，正式模型待训练（可选后端） |
+| Android 端侧推理 | TinyCNN + 内置真实权重 | 已训练及验证；完全离线，无 INTERNET 权限 |
 | 相册上传、摄像头实时识别 | Android Java 客户端，约每 1.2 秒尝试取帧 | APK 编译成功，待真机联调 |
 | 置信度/投放建议/记录统计 | Android 本地 SQLite + 服务端 SQLite | 已实现，接口测试已通过 |
 | ≥5000 张、准确率 ≥92%、宏 F1≥0.90 等 | 实际验收标准 | **尚未验证，不是当前成绩** |
@@ -47,13 +49,14 @@ flowchart LR
     E --> C[蒸馏 / 剪枝 / INT8]
     C --> O[ONNX 权重]
     O --> I[Python 推理服务]
-    A[Android 相册 / 摄像头] -->|HTTP JPEG| I
-    I -->|类别 / 置信度 / 建议| A
+    A[Android 相册 / 摄像头] --> M[本机 TinyCNN]
+    M -->|类别 / 置信度 / 建议| A
+    T --> M
     I --> DB[(服务端 SQLite)]
     A --> L[(本机 SQLite)]
 ```
 
-**识别原理：** 输入图像转 RGB、调整至 224×224、ImageNet 均值标准差归一化，送入 CNN 得到六维 logits，经过 softmax 得到预测概率。最大概率的类别作为输出；置信度低于 60% 会提示人工复核。此阈值是工程默认值，需在验证集上调整；softmax 概率不等同于真实正确率。
+**识别原理：** APK 内置 TinyCNN 的输入为 64×64 RGB，归一化至 [-1,1]，四层卷积与两层全连接输出六类 logits，经 softmax 得到概率。论文正式实验与可选 Python/ONNX 后端仍使用 224×224、ImageNet 均值标准差。最大概率的类别作为输出；置信度低于 60% 会提示人工复核。此阈值是工程默认值，需在验证集上调整；softmax 概率不等同于真实正确率。
 
 ## 3. 从零开始运行（Windows 11）
 
@@ -153,7 +156,7 @@ python -m ml.evaluate --manifest data/split.csv --weights runs/distilled/best.pt
 
 剪枝按卷积权重和 BN 通道缩放量评分，实际缩小 MobileNetV3 / 非注意力 EfficientNet-B0 末端投影、BN 和第一分类层；目前不支持任意层自动剪枝。剪枝可能需要重新微调，脚本当前直接导出并评估精度。INT8 用训练集最多 200 张图像标定，采用 QDQ 格式，不用测试集标定；是否提速取决于执行算子与设备。导出附带类别顺序元数据。模型选定前比较精度下降是否 ≤2 个百分点。
 
-### 3.6 启动推理服务
+### 3.6 启动可选研究用推理服务（v1.1.0 APK 无需此步骤）
 
 ```powershell
 $env:WASTE_MODEL = "runs/model.onnx"
@@ -172,18 +175,18 @@ WASTE_MODEL=runs/model.onnx python -m uvicorn backend.app:app --host 0.0.0.0 --p
 curl.exe -H "Content-Type: image/jpeg" --data-binary "@data/custom/plastic/bottle01.jpg" http://127.0.0.1:8000/predict
 ```
 
-将服务器与手机连入同一 Wi-Fi，Windows 执行 `ipconfig` 找到 Wi-Fi 的 IPv4（例如 192.168.1.105）。APP → 连接设置 → 输入 `http://192.168.1.105:8000` → 保存并测试。若 Windows 防火墙拦截，仅在可信局域网内允许该服务端口。公网部署需要 HTTPS 和认证，勿直接公开当前无鉴权服务。
+上述服务用于独立 Python/ONNX 研究实验或历史联网版 v1.0.0，当前 v1.1.0 APK 已取消服务地址和网络访问。若部署研究用后端，请限制在可信局域网；公网部署需 HTTPS 和身份认证。
 
-## 4. Android 操作
+## 4. Android 操作（无需服务器）
 
-1. 安装 APK，打开 APP。
-2. 「连接设置」保存服务地址并确认模型正常。
-3. 「识别」选择相册中的单件垃圾照片，等待返回类别和置信度。
-4. 「开启摄像头实时识别」授权相机，将单件垃圾放入画面。APP 每约 1.2 秒尝试抽取一帧；只允许一条请求在途，避免堆积，实际刷新受网络和推理时间限制。
-5. 「记录」查看 SQLite 记录及各类计数。实时识别同类别十秒内仅记录一次，类别变化时记录。相册识别成功各保存一条。
-6. 低置信度、网络异常、模型缺失会提示复核或检查设置。
+1. 从 Release 安装 v1.1.0 APK。
+2. 「本地模型」可查看本机模型是否已加载，无需连接设置。
+3. 「识别」选择相册中单件垃圾图片，纯本地执行六分类 CNN。
+4. 授权摄像头，开启实时识别；APP 每约 1.2 秒尝试抽取一帧，仅允许一条推理在途。
+5. 查看类别、置信度、建议及本机推理延迟；低于 60% 提示复核。
+6. 「记录」查看本机 SQLite 记录与各类统计。不保存原图，不连接后台。
 
-APP 发送 JPEG 至配置的后端，只保存结果字段，不保留原图文件。服务端同样只存结果字段，不存上传图像。HTTP 仅建议本地可信网络。
+飞行模式下仍可执行第 2–6 步；真机飞行模式实际操作尚待实测。离线训练复现步骤及真实测试指标参见 [OFFLINE.md](docs/OFFLINE.md)。
 
 ### 自己编译 APK
 
@@ -194,7 +197,7 @@ Android Studio 打开仓库根目录，等待 Gradle sync。安装 SDK Platform 
 Linux / macOS：`./gradlew :app:assembleDebug`。
 生成路径 `app/build/outputs/apk/debug/app-debug.apk`。GitHub Actions 工作流（若启用且拥有 Actions 权限）也可以重复构建。在不同机器上 debug 签名可能不同，安装新构建时如签名冲突需卸载旧测试版（会清除本机历史）。
 
-## 5. API 协议
+## 5. 可选研究用后端 API 协议（非离线 APK 所需）
 
 请求：
 | 方法 | 路径 | 含义 |
@@ -221,7 +224,9 @@ Linux / macOS：`./gradlew :app:assembleDebug`。
 ## 6. 文件结构
 
 ```text
-app/                  Android 原生 Java 客户端与资源
+app/                  Android 原生 Java 客户端、TinyCNN 推理与内置训练权重
+ml/train_offline.py    RealWaste 轻量测试模型训练与权重导出
+ml/offline/Parity.java PyTorch/Java 推理结果对照验证
 backend/app.py        FastAPI + ONNX Runtime / PyTorch 推理
 ml/labels.py          固定六类别、归一化与建议
 ml/import_datasets.py TrashNet/TACO/自采标注表生成
@@ -242,7 +247,7 @@ dist/                 实际编译的 APK 与校验值
 
 ## 7. 当前已验证与未验证
 
-- 已验证：Android Gradle assembleDebug 构建成功；APK 签名与包信息核验；Python 源码语法检查；后端 API / 无模型故障 / 概率计算 / 分组划分测试。
-- 尚未验证：真机相机/图库实际运行、训练与真实模型端到端推理、数据集规模及分类性能目标、树莓派延迟；这些需要真实数据、训练环境、手机和边缘设备。
-- 不包含开题报告原始 Word、个人信息、私有图像、真实权重或伪造实验结果。
+- 已验证：v1.1.0 Android 构建、APK 签名及模型内置核验；本地 Java 与 PyTorch 12 个输入的概率对照全部通过；RealWaste 4752 张图像训练与 712 张独立留出测试图像评估真实完成；v1.0 后端测试仍保留。
+- 尚未验证：Android 真机相机/图库、飞行模式操作与真实手机推理时延；论文正式 5000 张/92% 等性能目标、树莓派延迟仍待完整正式实验。
+- 不包含开题报告原始 Word、个人信息、私有图像或伪造实验结果。内置权重来自公开数据集真实训练，授权与归并规则见离线模型说明。
 

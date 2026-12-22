@@ -1,0 +1,185 @@
+{
+  "accuracy": 0.7584269662921348,
+  "macro_f1": 0.7655745492398595,
+  "confusion_matrix": [
+    [
+      100,
+      9,
+      14,
+      2,
+      1,
+      12
+    ],
+    [
+      6,
+      119,
+      5,
+      2,
+      2,
+      10
+    ],
+    [
+      6,
+      2,
+      91,
+      5,
+      1,
+      13
+    ],
+    [
+      4,
+      3,
+      5,
+      49,
+      0,
+      2
+    ],
+    [
+      4,
+      1,
+      1,
+      0,
+      49,
+      7
+    ],
+    [
+      17,
+      7,
+      20,
+      1,
+      10,
+      132
+    ]
+  ],
+  "count": 712,
+  "model": "WasteVision TinyCNN",
+  "dataset": "RealWaste (UCI DOI 10.24432/C5SS4G)",
+  "classes": [
+    "plastic",
+    "paper",
+    "metal",
+    "glass",
+    "food",
+    "other"
+  ],
+  "source_class_mapping": {
+    "Plastic": "plastic",
+    "Paper": "paper",
+    "Cardboard": "paper",
+    "Metal": "metal",
+    "Glass": "glass",
+    "Food Organics": "food",
+    "Miscellaneous Trash": "other",
+    "Textile Trash": "other",
+    "Vegetation": "other"
+  },
+  "input_size": 64,
+  "num_images": 4752,
+  "train": 3328,
+  "validation": 712,
+  "test": 712,
+  "seed": 42,
+  "epochs": 16,
+  "best_validation_macro_f1": 0.7360567130741694,
+  "parameters": 134982,
+  "curves": [
+    {
+      "epoch": 1,
+      "loss": 1.3869316302813017,
+      "val_accuracy": 0.5407303370786517,
+      "val_macro_f1": 0.5175953615493665
+    },
+    {
+      "epoch": 2,
+      "loss": 1.0775981235962648,
+      "val_accuracy": 0.625,
+      "val_macro_f1": 0.6340673995114682
+    },
+    {
+      "epoch": 3,
+      "loss": 0.957786948635028,
+      "val_accuracy": 0.4901685393258427,
+      "val_macro_f1": 0.4388423607399325
+    },
+    {
+      "epoch": 4,
+      "loss": 0.8417617139907984,
+      "val_accuracy": 0.6306179775280899,
+      "val_macro_f1": 0.622760929663134
+    },
+    {
+      "epoch": 5,
+      "loss": 0.7678918357078846,
+      "val_accuracy": 0.5758426966292135,
+      "val_macro_f1": 0.5429006959678736
+    },
+    {
+      "epoch": 6,
+      "loss": 0.7169615477323532,
+      "val_accuracy": 0.5224719101123596,
+      "val_macro_f1": 0.5368441896780499
+    },
+    {
+      "epoch": 7,
+      "loss": 0.6329000661006341,
+      "val_accuracy": 0.6320224719101124,
+      "val_macro_f1": 0.6374415792428789
+    },
+    {
+      "epoch": 8,
+      "loss": 0.5765193139131253,
+      "val_accuracy": 0.5828651685393258,
+      "val_macro_f1": 0.5790520800788168
+    },
+    {
+      "epoch": 9,
+      "loss": 0.5058960458980157,
+      "val_accuracy": 0.6629213483146067,
+      "val_macro_f1": 0.6646180092732882
+    },
+    {
+      "epoch": 10,
+      "loss": 0.46305954112456393,
+      "val_accuracy": 0.675561797752809,
+      "val_macro_f1": 0.6883409867121445
+    },
+    {
+      "epoch": 11,
+      "loss": 0.40744172208584273,
+      "val_accuracy": 0.6966292134831461,
+      "val_macro_f1": 0.711319182889083
+    },
+    {
+      "epoch": 12,
+      "loss": 0.37693905429198193,
+      "val_accuracy": 0.7205056179775281,
+      "val_macro_f1": 0.7274779604605498
+    },
+    {
+      "epoch": 13,
+      "loss": 0.326302024607475,
+      "val_accuracy": 0.7036516853932584,
+      "val_macro_f1": 0.7170164729525662
+    },
+    {
+      "epoch": 14,
+      "loss": 0.31405067099974704,
+      "val_accuracy": 0.726123595505618,
+      "val_macro_f1": 0.7278693349669202
+    },
+    {
+      "epoch": 15,
+      "loss": 0.2946217547242458,
+      "val_accuracy": 0.723314606741573,
+      "val_macro_f1": 0.7360567130741694
+    },
+    {
+      "epoch": 16,
+      "loss": 0.28742015075225097,
+      "val_accuracy": 0.7191011235955056,
+      "val_macro_f1": 0.7331022335134314
+    }
+  ],
+  "caveat": "Demo test split is image-level stratified, not device/scene-grouped; not the thesis final experiment.",
+  "weights_sha256": "2ee0b416ddf351073e610e62ed407b474a963aa610c53634a3ad1e3692884cdf"
+}

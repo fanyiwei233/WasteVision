@@ -39,3 +39,10 @@ python -m unittest discover -s tests -v
 - **摄像头无画面**：在系统设置授予摄像头权限；确认设备有相机，其他应用未占用；本版采用 Android Camera + TextureView，后续可迁移至 CameraX 做更多机型适配。
 - **安装签名冲突**：此前安装过同包名不同签名 APK；需先备份历史再卸载旧版。
 - **隐私及部署**：服务端无身份认证，应限制在可信局域网，公网使用认证、HTTPS 与访问限制。
+
+## v1.1.0 离线模型补充验证
+
+- RealWaste 4752 张图像的 16 轮真实训练和独立测试集评估成功。
+- PyTorch / 原生 Java 推理结果对照 12/12 预测类别一致，最大概率误差 0.00000077。
+- APK 内置固定模型权重，移除 INTERNET 权限，移除 HTTP 客户端。
+- 实际指标见 [OFFLINE.md](OFFLINE.md) 与 [offline_metrics.json](offline_metrics.json)。真机飞行模式和性能测试依然待完成。

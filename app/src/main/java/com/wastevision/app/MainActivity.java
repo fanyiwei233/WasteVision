@@ -12,7 +12,7 @@ import android.net.Uri;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
-import org.json.*;
+
 import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -27,10 +27,9 @@ public class MainActivity extends Activity {
     final Handler handler=new Handler(Looper.getMainLooper());
     final ExecutorService io=Executors.newSingleThreadExecutor();
     final AtomicBoolean busy=new AtomicBoolean(false);
-    Database db; boolean live=false, destroyed=false; int generation=0; long lastSaved=0; String lastCategory="";
-    String endpoint(){return getPreferences(MODE_PRIVATE).getString("endpoint","http://192.168.1.100:8000");}
+    Database db; LocalClassifier classifier; boolean live=false, destroyed=false; int generation=0; long lastSaved=0; String lastCategory="";
     int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    public void onCreate(Bundle b){super.onCreate(b);db=new Database(this);home();}
+    public void onCreate(Bundle b){super.onCreate(b);db=new Database(this);classifier=new LocalClassifier(this);home();}
     GradientDrawable rounded(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     TextView text(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
     LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -43,15 +42,15 @@ public class MainActivity extends Activity {
         LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(12),dp(6),dp(12),dp(10));nav.setBackgroundColor(WHITE);
         nav.addView(button("识别",false,()->home()),new LinearLayout.LayoutParams(0,dp(48),1));
         nav.addView(button("记录",false,()->history()),new LinearLayout.LayoutParams(0,dp(48),1));
-        nav.addView(button("连接设置",false,()->settings()),new LinearLayout.LayoutParams(0,dp(48),1));root.addView(nav);
+        nav.addView(button("本地模型",false,()->settings()),new LinearLayout.LayoutParams(0,dp(48),1));root.addView(nav);
     }
     Button button(String s,boolean primary,Runnable action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(primary?WHITE:GREEN);b.setBackground(rounded(primary?GREEN:0xffE3EEE8,12));b.setPadding(dp(8),0,dp(8),0);b.setOnClickListener(v->action.run());return b;}
     void action(LinearLayout l,String s,boolean p,Runnable r){l.addView(button(s,p,r),new LinearLayout.LayoutParams(-1,dp(48)));gap(l,10);}
     LinearLayout card(){LinearLayout l=column();l.setBackground(rounded(WHITE,18));l.setPadding(dp(16),dp(16),dp(16),dp(16));body.addView(l,new LinearLayout.LayoutParams(-1,-2));gap(body,12);return l;}
     void home(){
-        stopLive();generation++;shell("WasteVision","生活垃圾 · 六类图像识别");
+        stopLive();generation++;shell("WasteVision","离线识别 · 图像不离开设备");
         LinearLayout c=card();c.addView(text("图像识别",18,INK,true));gap(c,8);
-        c.addView(text("在局域网连接推理服务后，选择图片或开启摄像头。",14,MUTE,false));gap(c,10);
+        c.addView(text("内置轻量六分类测试模型。选择图片或开启摄像头即可识别，无需网络。",14,MUTE,false));gap(c,10);
         media=new FrameLayout(this);media.setBackground(rounded(0xffE8F0EB,12));media.setClipToOutline(true);
         int mediaH=Math.min(300,Math.max(190,getResources().getConfiguration().screenHeightDp/3));
         c.addView(media,new LinearLayout.LayoutParams(-1,dp(mediaH)));
@@ -68,16 +67,13 @@ public class MainActivity extends Activity {
         latency=text("",12,MUTE,false);resultCard.addView(latency);
     }
     void settings(){
-        stopLive();generation++;shell("连接设置","配置 Python / ONNX 推理服务");
-        LinearLayout c=card();c.addView(text("服务地址",18,INK,true));gap(c,6);
-        EditText input=new EditText(this);input.setSingleLine(true);input.setText(endpoint());input.setTextSize(15);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);c.addView(input);
-        c.addView(text("示例：http://192.168.1.100:8000。手机和电脑需连接同一局域网，模拟器可用 http://10.0.2.2:8000。",13,MUTE,false));gap(c,12);
-        TextView info=text("尚未测试连接",14,MUTE,false);
-        action(c,"保存并测试连接",true,()->{
-            try{String e=Api.normalize(input.getText().toString());getPreferences(MODE_PRIVATE).edit().putString("endpoint",e).apply();info.setText("正在检查服务…");
-                io.execute(()->{try{JSONObject j=Api.health(e);runOnUiThread(()->info.setText(j.optBoolean("ready")?"服务正常 · 模型 "+j.optString("model"):"已连接，但未加载六分类模型： "+j.optString("detail")));}catch(Exception ex){runOnUiThread(()->info.setText("连接失败："+ex.getMessage()));}});
-            }catch(Exception e){info.setText(e.getMessage());}
-        });c.addView(info);gap(c,10);c.addView(text("隐私：图片仅在你点击识别或开启实时识别时发送到配置的服务。HTTP 仅建议用于可信局域网；公网应使用 HTTPS。",13,MUTE,false));
+        stopLive();generation++;shell("本地模型","完全离线的测试模型");
+        LinearLayout c=card();c.addView(text("WasteVision TinyCNN",23,INK,true));gap(c,8);
+        TextView info=text("正在加载本机模型…",14,MUTE,false);c.addView(info);gap(c,12);
+        c.addView(text("识别类别：塑料、纸张、金属、玻璃、厨余、其他垃圾。",15,INK,false));gap(c,8);
+        c.addView(text("图像缩放至 64×64 后由手机 CPU 执行四层卷积网络和两层全连接网络。识别结果与历史记录均保存在设备，不需要登录、服务器或联网权限。",14,MUTE,false));gap(c,8);
+        c.addView(text("这是用于功能测试的轻量 CNN，不是开题报告最终实验模型。低置信度或特殊垃圾应人工复核。数据集：UCI RealWaste，CC BY 4.0。",14,MUTE,false));gap(c,8);
+        io.execute(()->{try{classifier.load();runOnUiThread(()->info.setText("模型已加载 · 可断网使用"));}catch(Exception ex){runOnUiThread(()->info.setText("模型加载失败："+ex.getMessage()));}});
     }
     void history(){
         stopLive();generation++;shell("识别记录","仅保留类别、置信度、时间与投放建议");
@@ -119,17 +115,18 @@ public class MainActivity extends Activity {
     void stopLive(){live=false;handler.removeCallbacks(tick);releaseCamera();}
     void predict(Bitmap image,String source,boolean auto){
         if(!busy.compareAndSet(false,true)){if(auto)image.recycle();else status.setText("上一次请求尚未结束，请重新选择图片。");return;}
-        final int g=generation; final String server=endpoint(); status.setText("正在识别…");
+        final int g=generation; status.setText("本机推理中…");
         io.execute(()->{
             try{
-                JSONObject j=Api.predict(server,image);String name=j.getString("category"),suggestion=j.getString("suggestion");double p=j.getDouble("confidence"),ms=j.getDouble("inference_ms");boolean uncertain=j.optBoolean("uncertain");
-                if(!Double.isFinite(p)||p<0||p>1)throw new IOException("无效置信度");
+                LocalClassifier.Result result=classifier.predict(image);
+                String name=result.name,suggestion=result.suggestion;
+                double p=result.confidence,ms=result.millis;boolean uncertain=p<.60;
                 runOnUiThread(()->{
                     if(destroyed||g!=generation||(auto&&!live))return;
-                    status.setText(uncertain?"置信度偏低 · 建议复核":"识别完成");label.setText(name);confidence.setText(String.format(Locale.CHINA,"置信度 %.1f%%",p*100));bar.setProgress((int)(p*1000));advice.setText(suggestion);latency.setText(String.format(Locale.CHINA,"推理 %.1f ms · %s",ms,j.optString("model","模型")));
+                    status.setText(uncertain?"置信度偏低 · 建议复核":"识别完成");label.setText(name);confidence.setText(String.format(Locale.CHINA,"置信度 %.1f%%",p*100));bar.setProgress((int)(p*1000));advice.setText(suggestion);latency.setText(String.format(Locale.CHINA,"推理 %.1f ms · %s",ms,LocalClassifier.MODEL));
                     long now=System.currentTimeMillis();if(!auto||!name.equals(lastCategory)||now-lastSaved>=10000){db.add(name,p,source,suggestion,ms);lastSaved=now;lastCategory=name;}
                 });
-            }catch(Exception e){runOnUiThread(()->{if(!destroyed&&generation==g){status.setText("识别失败 · "+e.getMessage());label.setText("—");confidence.setText("置信度 —");bar.setProgress(0);advice.setText("请检查连接设置、模型权重或图片格式。");latency.setText("");}});}
+            }catch(Exception e){runOnUiThread(()->{if(!destroyed&&generation==g){status.setText("识别失败 · "+e.getMessage());label.setText("—");confidence.setText("置信度 —");bar.setProgress(0);advice.setText("请检查本地模型文件或图片格式。");latency.setText("");}});}
             finally{if(auto)image.recycle();busy.set(false);}
         });
     }
