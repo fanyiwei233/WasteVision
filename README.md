@@ -6,7 +6,9 @@
 
 ## APK 下载
 
-- [WasteVision-1.0.0.apk](dist/WasteVision-1.0.0.apk)（打开文件页，点击 Download raw file；私有仓库须登录有权限的 GitHub 账号）
+- **[直接下载 WasteVision-1.0.0.apk](https://github.com/fanyiwei233/WasteVision/releases/download/v1.0.0/WasteVision-1.0.0.apk)**（公开下载，无需 GitHub 登录）
+- [Release 发布说明与源码附件](https://github.com/fanyiwei233/WasteVision/releases/tag/v1.0.0)
+- [全部历史版本](https://github.com/fanyiwei233/WasteVision/releases)
 - [SHA-256 校验值](dist/SHA256SUMS)
 - Android 6.0（API 23）及以上；编译 SDK 35，target SDK 34。支持 Android 手机、兼容 Android APK 的鸿蒙 4.x 平板；鸿蒙 NEXT 不属于 Android 兼容范围。实际设备兼容性仍需真机验证。
 - 该 APK 不内置模型或公共云地址。先启动本机/局域网 Python 服务，再在 APP 的「连接设置」输入真实服务地址。
